@@ -1,0 +1,589 @@
+\documentclass[10.5pt,a4paper,UTF8]{article}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{booktabs}
+\usepackage{minted} % 替换listings为minted
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{fontspec}
+\usepackage{ctex}
+
+\setmonofont{JetBrainsMono-Regular.ttf}[ItalicFont=JetBrainsMono-Italic.ttf,Path=C:/Users/31515/AppData/Local/Microsoft/Windows/Fonts/]
+\setminted{breaklines=true, breakanywhere=true, style=colorful, fontsize=\fontsize{10.5pt}{12.6}, linenos=true}
+
+
+\title{算法导论\\大作业\\
+面向多DNA序列比对的简化MUSCLE算法\cite{edgar2004muscle}}
+\author{鲁昕宁 2414015}
+\date{\today}
+
+\begin{document}
+\begin{titlepage}
+\maketitle
+\begin{center}
+    \url{https://github.com/SidneyLu/Introduction-to-Algorithms-NKU-CS/final_project}
+\end{center}
+\end{titlepage}
+
+\section{问题背景}
+ 
+\subsection{演化与遗传}
+1859年，查尔斯·达尔文经过长期科考、研究，总共耗费近三十年写成的著作《物种起源》出版。\cite{darwin1859origin}
+在此书中，他率先建构起了最早的演化理论体系，并提出了突变、自然选择、隔离、物种形成等诸多影响深远的概念。
+可惜达尔文的研究主要围绕形态学、胚胎学等宏观证据，没有办法透彻地解释生物演化历程中遗传信息的传递——当然，在那个遗传学尚未能自立门户的年代，这样的指摘未免过于苛刻。
+总之，神创、物种不变的观点走上了式微的不归路。
+
+于此同时，一个奥地利修道士正整日侍弄着花花草草，以及他情有独钟的豌豆，十年如一日地做着授粉、传代、收获、分析的“游戏”。这位惊才绝艳的神甫就是孟德尔。
+1866年，他关于豌豆杂交的论文发表\cite{mendel1866versuche}，在文中，他大胆假设“遗传因子”的存在，并总结提出了“分离定律”和“自由组合定律”。无论就内容还是反响而言，这篇论文都显得过于超前。
+不然生物演化的执牛耳者达尔文爵士，这最“离经叛道”的一介人物，也不会仍用“获得性遗传”“融合遗传”去支撑自己的崇论闳议。
+
+直到1900年，三位植物学家：霍·德弗里斯、卡尔·科伦斯和埃里克·冯·切马克独立重新发现了这组遗传现象背后的定律\cite{devries1900sur}，孟德尔那蒙尘已久的论文才引发轰动。
+1909年，遗传学家约翰逊首次用“基因”指代孟德尔假说的“遗传因子”，并提出“基因型”“表型”等概念\cite{johannsen1909elemente}。此后十余年里，以摩尔根\cite{morgan1910sex}为代表的遗传学家，
+通过验证基因在染色体上、建立遗传定律和细胞行为的联系、归纳连锁互换定律等成果，成功为现代遗传学奠基。
+
+可问题又来了：基因的确是存在的，基因的确是可以决定表型的，而且基因确实是在染色体上的……但是基因到底是什么？又为何能决定表型？生物是演化的，但是基因呢？
+
+\subsection{DNA与中心法则}
+自从基因在染色体上得到了证实，人们越发持有这样一种确信：基因是蛋白质片段，蛋白质就是遗传物质。从后世的角度来看，或许读者（包括笔者）会哂笑这种观点，
+但是在当时的视角下，似乎它不容争辩——因为那个年代，化学家即使加了生物的头衔（生物化学），也还是比遗传学家要超前。
+早在18世纪，就有化学家分离出了蛋白质，当时它还只是“面团洗去淀粉后留下的面筋”之类的概念，19世纪，化学家给它下了明确的定义，分离出20余种氨基酸。
+同样是在19世纪，化学家科塞尔分离出了核酸，并详细分析了其组分——核酸由（主要）五种碱基、戊糖和磷酸基团组成。和氨基酸种类、蛋白质结构的多样性相比，
+核酸的复杂程度“黯然失色”，再加上蛋白质广泛存在、易于提取，人们已经倾向于默认核酸“难堪重任”。
+
+然而，20世纪40-50年代的两项实验重新为核酸（主要是DNA）正了名。一项是1944年艾弗里的肺炎链球菌转化实验\cite{avery1944studies}，发现培养基里留DNA会让一种菌株转化成另一种，只留蛋白质不行；
+另一项是1952年赫尔希和蔡斯的T2噬菌体侵染实验\cite{hershey1952independent}，发现只留噬菌体DNA，它依然能够在大肠杆菌中复制、组装、裂解，只留蛋白质，便没有了下文。
+所以，DNA的确是遗传物质。可仅靠这寥寥几种成分，它又是如何编码整个自然界的呢？既然成分没花样，那结构得担此重任。但是DNA不仅只有寥寥几种组分，
+而且核苷酸单体的组织方式惊人地一致，可想而知，结构的多样性终归很有限。那这个问题的正解究竟如何？如此一致的结构是否暗藏玄机？
+
+20世纪40年代末-50年代初，生化学家查哥夫通过实验定量分析了不同物种DNA中四种碱基A（腺嘌呤）、C（胞嘧啶）、G（鸟嘌呤）、T（胸腺嘧啶）的含量，
+进而发现了以下两条决定性的基本规律：第一，在任何双链 DNA 分子中，嘌呤碱基的总数总是等于嘧啶碱基的总数，且特定的碱基之间存在一一对应的等量关系：
+腺嘌呤（A）的百分含量总是等于胸腺嘧啶（T）的百分含量：
+$A = T$，鸟嘌呤（G）的百分含量总是等于胞嘧啶（C）的百分含量：$G = C$，但不同物种中G、C占总碱基含量（查哥夫称之为GC比值）是不同的。\cite{chargaff1950chemical}
+
+如何解释特定嘌呤与嘧啶碱基的含量相等以及GC比值的不同，成了接下来困惑生化学家的首要难题。含量相等，似乎有种配对的即视感，GC比值不同，暗示着DNA分子有着物种的特异性。
+
+1952年5月，罗莎琳·富兰克林利用将近100个小时的超长X射线曝光，拍摄出了一张堪称完美的DNA分子X射线晶体衍射正向照片，也即科学史上著名的“照片51号”。
+沃森通过富兰克林的同事看到了这张照片，敏锐的结构化学和分子物理学直觉立刻驱使着他和同事克里克开始解读。
+在“照片51号”的中心，斑点排列成一个类似大写字母“X”的形状，
+在X射线衍射理论中（特别是克里克此前刚推导出的螺旋衍射公式），
+“X”形图样是长链分子盘旋上升形成螺旋结构的特征信号，
+这直接终结了当时科学界关于DNA是三股链还是折叠平面的争论；
+构成“X”形斜线的各层衍射斑点（称为层线）垂直向上的间距，对应着螺旋结构在物理空间中的重复周期，照片顶端和底端最浓黑的水平大斑点表明，
+螺旋内部有一层层紧密堆叠的结构，其垂直轴向的步长间距（即相邻碱基对之间的距离）相等；
+从“X”的中心数起，斑点在垂直方向上重复出现一个完整大周期的跨度；
+在照片的“X”形斜线上，如果仔细数层线，还会发现第4条层线上的斑点神秘地消失了。
+在结构物理学中，衍射斑点的缺失意味着分子内部存在一种“破坏性干涉”。
+据此克里克精妙地指出，DNA不仅仅是螺旋形，而是由两条等距交叉、但相互错开一定角度的螺旋链组合而成。
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{supplement/51.png}
+    \caption{"照片51号"}
+    \label{fig:photo51}
+\end{figure}
+
+1953年，沃森、克里克的双螺旋模型和富兰克林及其学生的实验数据同时在《自然》上发表\cite{watson1953molecular}\cite{franklin1953molecular}，人类叩开了分子生物学的门扉。
+
+此后20余年，学界人士狂热地投身DNA编码信息、合成与复制机制及其与其他生物大分子在细胞过程上联系的研究。
+基因是具有遗传效应的DNA序列，成为不争的事实。1958年，克里克正式提出中心法则，在1970年完善过后，一条分子层次的完备通路
+被建模起来。人类正式从分子潜入信息，超越以往通过表型构建起的基因-功能映射，从基因本身解析遗传密码。
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{supplement/central.png}
+    \caption{\underline{中心法则，由Gemini-3.5-Flash生成}}
+    \label{fig:central-dogma}
+\end{figure}
+
+\subsection{序列与测序}
+既然要对信息磨拳擦掌，其获取、收集便成了头等大事。就组分而言，给DNA编码信息带来仅有的变数的，显然是碱基（在此处我们忽略表观遗传学上其他的化学修饰）。
+因此解码DNA的核心在碱基的按位读取和判别上——和早期计算机领域定长编码打孔纸带的读取出奇地相似。1977年，弗雷德里克·桑格提出双脱氧链终止法DNA测序（Sanger测序），同年他用该方法测完了整个ΦX174噬菌体基因组。此后这种测序方法得到广泛应用，
+在人类对遗传信息的收集分析上居功至伟。随着生物技术的进步、生物信息学、计算生物学的发展，一些新的测序方法和设备涌现，
+测序日渐廉价而便利，极大地缩短了生命科学的研究迭代周期并助力分子生物学向医疗、动物保护、生态等领域的推广。
+存储和表示上，“打孔纸带”未免过于简陋，碱基已有一套公认的单大写字母简写，字符的计算机编码、机器级表示也早已成熟，不如将计就计，将DNA序列存成字符串。
+
+既然DNA信息以序列的形式存储，每个位点上的碱基还是用标准大写字符表示，那么我们不妨做一个大胆的断定：字符串、文本的相关算法可以全数迁移用于处理
+DNA以及类似的生物大分子数据，当下大火的LLM也不例外（其实已经有很出色的蛋白质LLM用于结构判定、预测如ProstT5）。
+
+\subsection{分子演化的理论基础}
+我们总算走到了序列这一步，正如“世界上没有两片完全相同的树叶”，海量积累下来的测序信息所反映出的多样性，让DNA这个遗传物质的头衔更加实至名归
+（需要指出，一些病毒使用RNA作为遗传物质，但是无伤大雅）。
+而最后的天堑俨然眼前：如何建立起序列多样性和自然界中物种多样性和广泛存在的变异、以及种群发展的联系，从而去完美地回答百年前的“物种起源”之问？
+\subsubsection{分子钟假说（Zuckerkandl \& Pauling, 1962）}
+\cite{zuckerkandl1962evolutionary}
+祖克坎德尔和鲍林通过对比不同物种的血红蛋白氨基酸序列，发现任意两个物种之间突变氨基酸的数目与它们从共同祖先分化出来的时间成正比。
+
+\noindent\textbf{1. 数学模型}\\
+若设两条同源序列在时间 $T$ 内积累的平均置换数为 $D$，则分子钟假说可以用线性关系表示为：
+\begin{equation}
+D = 2 \cdot \lambda \cdot T
+\end{equation}
+其中，$\lambda$ 代表单位时间内每个位点的绝对分子演化速率（Molecular Evolution Rate）。该假说认为，对于某一特定的功能基因，其在漫长的演化历程中，$\lambda$ 是近乎不变的，如同一个均匀运行的“分子时钟”。
+
+\noindent\textbf{2. 生物信息学应用}\\
+分子钟假说为多序列比对后构建\textbf{超度量树（Ultrametric Tree，如 UPGMA 聚类）}和计算分化时间提供了理论前提。系统可以通过计算两序列的距离 $D$，逆推其共同祖先的分化时间 $T = D / (2\lambda)$。
+
+\subsubsection{木村资生中性演化理论（Kimura, 1968）}
+\cite{kimura1968evolutionary}
+分子钟假说的提出在当时引发了激烈的关于自然选择的争议。
+直到 1968 年，日本群体遗传学家木村资生发表了划时代的“中性演化理论”，
+才从分子层面上为分子钟的恒定性提供了可信的数学与生物学解释。
+
+\noindent\textbf{1. 核心定义}\\
+中性理论指出，在分子层面上，绝大多数突变既没有利也没有弊，
+而是生理功能上的\textbf{“中性突变（Neutral Mutations）”}。
+这些突变不受到自然选择的支配，它们在群体中的命运完全由\textbf{随机遗传漂变（Random Genetic Drift）}决定。
+
+\noindent\textbf{2. 演化速率的数学推导}\\
+假设一个双倍体生物群体的大小为 $N$，突变率为 $u$。每一代产生的新突变总数为 $2Nu$。根据群体遗传学，由于新突变是纯中性的，它最终在群体中达到固定（Fixation）的概率恰好等于它在初始时的频率，即 $\frac{1}{2N}$。
+
+因此，该群体在单位时间内固定下来的中性突变速率（即长期分子演化速率 $\lambda$）为：
+\begin{equation}
+\lambda = 2Nu \times \frac{1}{2N} = u
+\end{equation}
+这个公式表明：\textbf{分子的长期进化速率 $\lambda$ 恰好等于中性突变率 $u$}。由于同一种生物的核苷酸自发突变率 $u$ 在时间上是相对恒定的，因此在宏观上必然会表现出祖克坎德尔所观测到的均匀“分子钟”现象。
+
+\subsubsection{分子演化理论对序列比对算法的深远影响}
+首先，分子演化理论是比对结果具有生物学意义的保障，所有比对算法打分的概率依据，内核都是中性演化模型或其衍生。
+其次，\textbf{保守基序（Motifs）}的识别深刻影响了我们对分子序列的研究范式。
+中性理论指出，蛋白质或 DNA 的非编码区和非核心活性区突变率高，而编码核心催化位点的区域会受到强烈的\textbf{纯化选择（Purifying Selection）}
+从而不允许中性突变固定。这正是多序列比对算法可以精确识别出局部高保守基序的演化动力学根源，同时提示我们可以用高保守基序重构演化历史。
+
+
+\section{算法动机}
+\subsection{系统发生和基因组学的兴起}
+上文所提及的分子钟假说和中性演化理论，以及后来逐步完善的整个分子演化理论体系，奠定了系统发生的理论基础。而测序技术普及和PCR扩增技术的发明，则成为了
+系统发生的物质基石。人们不满再足于仅由表型判断基因型、定位基因、分析连锁关系以及用表型证据推理演化历史的研究范式，开始尝试直接用基因序列推理、构建表型，
+甚至用一系列基因重建生物体、用基因序列解读、复现演化历史——率先否定造物主的人，在当“造物主”上跃跃欲试。
+
+系统发生和基因组学可以说是一体两面，前者侧重于解读、推理，后者侧重于建构、存档。与解谜相比，“全知”或许更激动人心。20世纪90年代中后期以来，全球生命科学界通力合作
+完成了一系列模式生物如大肠杆菌、酿酒酵母、拟南芥、小鼠的全基因组测序，人类基因组计划更是在面向公众的传播领域都掀起狂热。
+步入21世纪，高通量测序、荧光原位杂交、基因芯片等技术成熟，成本骤降，功能基因组学愈发触手可及。
+当下的癌症、先天性疾病防治、传染性疾病防控，更贴近生活地说，COVID-19期间做的每一管核酸，都有基因组学的功劳。
+
+\subsection{生物信息数据库的规模化}
+身处21世纪20年代，回首看去，生物信息数据库也已不算新奇。 1982年GenBank正式创立；同年EMBL核酸库上线；1987年成立，三大核酸库成型，
+学界组建了INSDC国际核苷酸联盟，每日数据互通。最初数据库内容以Sanger一代测序数据为主，总量缓慢增长，靠论文手动录入序列。
+1992年GenBank移交NCBI管理、全网在线开放；1994年NCBI官网上线、Entrez检索系统上线，数据库全网免费访问。
+2001年人类基因组草图发表；2005年INSDC三大库总碱基突破100Gb，标志基因组数据规模化时代落地，同期衍生出了海量二级数据库如RefSeq、UniProt。
+2006年后Illumina二代测序商业化，短读长测序成本断崖下跌，转录组、宏基因组、表观组海量数据涌入，GenBank从百万序列迈入数十亿序列、数十万亿碱基级别。
+
+以惊人势头汹涌增长的数据为我们的分析处理提出严峻的挑战，无论是在跨物种演化分析还是疾病家谱溯源中，序列比对都是必不可少的环节，
+因而我们迫切需要高效率且可妥善应对DNA序列多样性以及在比对全过程中\textbf{保留生物学意义}的算法。结合序列数据和碱基编码的特性，字符串相关的算法
+对该领域也有启发意义。
+
+\subsection{之前现有的方法：Needleman-Wunsch算法}
+\cite{needleman1970general}
+Needleman-Wunsch 算法是双序列全局比对（Global Alignment）的核心基石，由 Saul B. Needleman 和 Christian N. Wunsch 于 1970 年提出。它开创性地将动态规划（Dynamic Programming, DP）
+引入到生物序列比对中，通过在考虑错配惩罚与空位惩罚的前提下，求解出使整条序列从头到尾对齐得分最高的全局最优方案。
+
+\subsubsection{算法核心数学模型与打分系统}
+设待比对的两条 DNA 序列分别为 $X$（长度为 $m$）和 $Y$（长度为 $n$）。算法通过构建一个大小为 $(m+1) \times (n+1)$ 的得分矩阵 $F$ 来记录子问题的局部最优解。矩阵中的每个单元格 $F(i, j)$ 代表前缀子串 $X[1 \dots i]$ 与 $Y[1 \dots j]$ 的全局最优对齐得分。
+
+系统定义如下生物学打分参数：
+\begin{itemize}
+    \item \textbf{匹配得分（Match）}：$s(X_i, Y_j) > 0$，当 $X_i = Y_j$（例如 $+2$）；
+    \item \textbf{错配惩罚（Mismatch）}：$s(X_i, Y_j) \le 0$，当 $X_i \neq Y_j$（例如 $-1$）；
+    \item \textbf{线性空位惩罚（Gap Penalty）}：$d < 0$，代表引入或延伸一个空格的损失成本。
+\end{itemize}
+
+算法的空间递推状态转移方程为：
+\begin{equation}
+F(i, j) = \max \begin{cases} 
+F(i-1, j-1) + s(X_i, Y_j) & \text{（对齐 } X_i \text{ 与 } Y_j\text{，状态来自对角线）} \\
+F(i-1, j) + d & \text{（} X_i \text{ 对齐空位，状态来自上方单元格）} \\
+F(i, j-1) + d & \text{（} Y_j \text{ 对齐空位，状态来自左方单元格）} 
+\end{cases}
+\end{equation}
+
+\subsubsection{算法执行步骤}
+\begin{enumerate}
+    \item \textbf{边界初始化}：设置基础边界条件，即当其中一条序列为空时，另一条序列由于只能全部对齐空位，得分呈线性递减：
+    \begin{align}
+    F(0, 0) &= 0 \\
+    F(i, 0) &= i \times d \quad (1 \le i \le m) \\
+    F(0, j) &= j \times d \quad (1 \le j \le n)
+    \end{align}
+    \item \textbf{矩阵填充（DP Matrix Filling）}：按照行或列的顺序，利用状态转移方程从左上角 $(1, 1)$ 开始逐格向右下角计算。右下角终点 $F(m, n)$ 的最终数值即为整条序列的全局最佳比对得分。在计算时，通常同步维护一个路径指针矩阵来记录每个格子的决策来源。
+    \item \textbf{反向回溯（Traceback）}：从 $F(m, n)$ 开始，依据指针反向追踪至 $F(0, 0)$。若当前格子源于 $F(i-1, j-1)$ 则代表两碱基对齐匹配/错配；若源于 $F(i-1, j)$ 或 $F(i, j-1)$ 则代表在对应的序列中引入了进化空位（\textsf{'-'}）。
+\end{enumerate}
+
+\subsubsection{复杂度分析与改进}
+在时间和空间复杂度上，经典 Needleman-Wunsch 算法均表现为 $\mathcal{O}(m \times n)$。
+当面对长基因组比对时，完全的二维矩阵存储会带来巨大的物理内存瓶颈。
+
+在我们接下来要分析并实现的MUSCLE中，该算法得到了重要的衍生和改造：一是从线性惩罚升级为\textbf{仿射空位模型（Affine Gap Model）}，
+将状态拆分为三个独立的交织矩阵（$M, X, Y$）以区分空位的“开辟”与“延续”成本；
+二是将传统的单序列字母打分扩展为\textbf{剖面与剖面对齐（Profile-Profile Alignment）}，
+通过计算两个局部比对多维频率向量的交叉积分来寻找进化树上的大分支合并路径。
+
+\section{算法设计与分析}
+MUSCLE算法由Robert C. Edgar于
+2004年在论文\textit{《MUSCLE: a multiple sequence alignment method with reduced time and space complexity》}中提出。\cite{edgar2004muscle} 
+虽然该算法最初以蛋白质序列为主要基准进行评测，但其核心的“三阶段”哲学完全适用于DNA序列比对，并且今日在DNA序列比对中得到广泛应用，
+为很多生物信息学软件所采纳。
+下面将就该算法展开详细分析。
+
+\subsection{MUSCLE的设计哲学}
+传统的多序列比对算法（如 ClustalW）在渐进式比对早期引入空位错配后，在后续大剖面合并时往往无法被纠正。MUSCLE 的核心设计哲学是在速度（Complexity）与生物学准确度（Accuracy）之间取得动态平衡。它抛弃了传统的单一渐进路线，构建了一个三阶段（Three-stage）的渐进精细化架构：
+\begin{enumerate}
+    \item \textbf{Stage 1: 快速渐进比对（Draft Progressive）}：以极高速度生成一个粗略的初始比对结果。
+    \item \textbf{Stage 2: 渐进树修复比对（Tree Refinement）}：利用 Stage 1 的比对结果重新计算更精确的距离，重构引导树并再次对齐。
+    \item \textbf{Stage 3: 割边精细化迭代（Iterative Refinement）}：通过系统化裁剪进化树，将比对拆分为互补的局部剖面（Profile），利用动态规划重新对齐并筛选最优成对得分之和（SP Score），从而具备了自我纠错能力。
+\end{enumerate}
+
+\subsection{三阶段算法数学模型与代码映射分析}
+
+\subsubsection{Stage 1：基于 $k$-mer 的快速特征指纹估计}
+为了避免在比对最早期对 $N$ 条序列进行两两显式动态规划（时间复杂度 $\mathcal{O}(N^2 L^2)$），MUSCLE 引入了无对齐（Alignment-free）的 $k$-mer 计数法。
+
+\noindent\textbf{1. 数学模型}\\
+设 DNA 字母表 $\Sigma = \{A, C, G, T\}$，在简化实现中，利用滚动哈希将长度为 $k$ 的连续核苷酸片段编码为二进制指纹向量（Bit-vector/Fingerprint Words） $F$。利用杰卡德距离（Jaccard Distance）或分式距离公式估算两序列 $i$ 和 $j$ 的进化距离：
+\begin{equation}
+D_{\text{Jaccard}}(i, j) = 1.0 - \frac{|F_i \cap F_j|}{|F_i \cup F_j|}
+\end{equation}
+
+\noindent\textbf{2. 代码映射}\\
+在实现的 \textbf{build\_fingerprint\_words} 中，使用位移操作 \textbf{(rolling << 2) | code} 实现了对 DNA 四进制（每碱基占 2 bits）的高效滑动窗口提取。在 \textbf{build\_distance\_matrix\_cpu} 中，利用硬件级指令 \textbf{std::popcount} 对 64 位整型进行按位与（$\&$）和按位或（$|$）操作：
+\begin{minted}{cpp}
+intersection += std::popcount(fingerprints[i][word] & fingerprints[j][word]);
+uni          += std::popcount(fingerprints[i][word] | fingerprints[j][word]);
+\end{minted}
+这使得 Stage 1 的距离矩阵计算复杂度直接从 $\mathcal{O}(N^2 L^2)$ 骤降到 $\mathcal{O}(N L + N^2 \cdot \frac{\text{FingerprintWords}}{64})$，赋予了算法处理大规模 DNA 数据集的能力。
+
+\noindent\textbf{3. 引导树拓扑构建}\\
+拿到距离矩阵后，Stage 1 采用 UPGMA（Unweighted Pair Group Method with Arithmetic Mean）聚类算法自底向上构建二叉进化树。每次合并距离最近的两个节点 $u$ 和 $v$，新父节点 $p$ 到其余节点 $k$ 的距离采用加权平均法更新：
+\begin{equation}
+D(p, k) = \frac{D(u, k) \cdot |u| + D(v, k) \cdot |v|}{|u| + |v|}
+\end{equation}
+此处的代码实现完整对应了树节点 \textbf{TreeNode} 的二叉绑定与原始叶序列集合 \textbf{leaves} 的合并过程。
+
+\subsubsection{Stage 2：基于三矩阵变体的仿射空位 Profile 动态规划}
+在 Stage 1 或 Stage 2 沿引导树自底向上后序遍历（DFS）合并时，其核心算子是 Profile-Profile 对齐。
+
+\noindent\textbf{1. 数学模型（Needleman-Wunsch 的三矩阵变体）}\\
+由于 DNA 序列比对中，引入一个新空位的代价（Gap Open）通常远大于空位的延伸代价（Gap Extend），必须采用仿射空位模型（Affine Gap Model）。MUSCLE 为此维护了三个交织的状态转移矩阵：
+\begin{itemize}
+    \item $M[i][j]$：左 Profile 第 $i$ 列与右 Profile 第 $j$ 列匹配/错配的最佳得分。
+    \item $X[i][j]$：在右侧 Profile 中引入空位（即跳过左侧 Profile 第 $i$ 列）。
+    \item $Y[i][j]$：在左侧 Profile 中引入空位（即跳过右侧 Profile 第 $j$ 列）。
+\end{itemize}
+其状态转移方程为：
+\begin{equation}
+M[i][j] = \max(M[i-1][j-1], X[i-1][j-1], Y[i-1][j-1]) + \text{Score}_{\text{Profile}}(i, j)
+\end{equation}
+\begin{equation}
+X[i][j] = \max(M[i-1][j] + g_o \cdot W_{\text{left}}, X[i-1][j] + g_e \cdot W_{\text{left}}, Y[i-1][j] + g_o \cdot W_{\text{left}})
+\end{equation}
+\begin{equation}
+Y[i][j] = \max(M[i][j-1] + g_o \cdot W_{\text{right}}, X[i][j-1] + g_o \cdot W_{\text{right}}, Y[i][j-1] + g_e \cdot W_{\text{right}})
+\end{equation}
+
+\noindent\textbf{2. 多序列剖面积分权重}\\
+在多序列比对中，空位惩罚不能是简单的常数。当两个包含多条序列的 Profile 进行对齐时，空位惩罚必须乘以对侧 Profile 中实际发生的碱基对齐条数乘积。在代码中，这一机制由 \textbf{weight\_left} 和 \textbf{weight\_right} 完美体现：
+\begin{minted}{cpp}
+long long weight_left = static_cast<long long>(left_sizes[i - 1]) * static_cast<long long>(rows_right);
+M[i - 1][j] + open_cost(weight_left, scoring)
+\end{minted}
+其中 \textbf{left\_sizes[i-1]} 统计了左侧剖面该列非空位的有效碱基数，\textbf{rows\_right} 为右侧序列总行数。这一乘积项在数学上对应了成对得分之和（Sum-of-Pairs）中空位惩罚的分流放大，是标准 MUSCLE 论文中关于剖面得分定义的核心实现。
+
+\subsubsection{Stage 3：基于树割边（Tree Split）的迭代精细化}
+这是 MUSCLE 能够超越常规渐进式比对算法的最关键步骤。
+
+\noindent\textbf{1. 演化逻辑与自我纠错}\\
+\begin{itemize}
+    \item \textbf{割边分离（Tree Split）}：在已知引导树上切断一条内部边，进化树被分裂为两棵子树。
+    \item \textbf{剖面分裂}：根据两棵子树所覆盖的叶子序列集合（代码中的 \textbf{subset} 及其补集），从当前的大比对结果中抽离出两个独立的子比对 \textbf{left} 和 \textbf{right}。
+    \item \textbf{重新对齐与去全空位化}：调用 \textbf{compact\_alignment} 将暴露出来的全空位列彻底切除，随后调用核心动态规划引擎将两个剖面重新进行双路线对齐（\textbf{align\_profiles}）。
+    \item \textbf{接受与回滚决策}：利用成对得分之和（SP Score, Sum-of-Pairs Score）函数评估候选对齐方案。
+    \begin{equation}
+    \text{SP Score} = \sum_{\text{col}} \sum_{i < j} \text{Score\_Pair}(\text{seq}_i[\text{col}], \text{seq}_j[\text{col}])
+    \end{equation}
+    如果新方案的 $\text{SP Score}$ 严格大于当前大比对的得分，说明成功纠正了早期的贪心空位错误，接受更新；否则拒绝并回滚。
+\end{itemize}
+
+\noindent\textbf{2. 代码收敛控制}\\
+在 \textbf{refine\_alignment} 中设计了双重控制：
+\begin{itemize}
+    \item \textbf{节点顺序优化}：按照子树规模从小到大排序（\textbf{node\_order} 排序），优先进行局部微调，再扩散至宏观调整。
+    \item \textbf{收敛标志位 \textbf{changed}}：如果整轮割边遍历中没有任何一条边的裁剪能带来 SP 分数的提升，说明比对已经收敛到了局部最优解，立即执行 \textbf{break} 退出迭代。这与论文中限制 \textbf{max\_iterations} 并通过检测得分增益来实现快速收敛的设计完全契合。
+\end{itemize}
+
+\subsection{面向 DNA 比对的算法特异性设计与代码优化}
+当将此套算法模型彻底面向 DNA 序列比对时，有一些相比蛋白质比对更为特殊的考量，结合代码具体体现如下：
+
+\begin{enumerate}
+    \item \textbf{模糊碱基（Ambiguous Bases）}：在测序过程中，DNA 经常出现未明碱基（如 N、R、Y 等 IUPAC 简写）。代码在 \textbf{normalize\_base} 与 \textbf{base\_index} 中设计了针对 N 的兜底过滤：
+\begin{minted}{cpp}
+case 'N': return 4; 
+default:  return 'N'; // 其他异常字母（如 IUPAC 简写）归为 N
+\end{minted}
+    在打分函数 \textbf{score\_pair} 与 \textbf{build\_profile\_score\_matrix\_cpu} 中，针对模糊碱基采取了不计分（交叉贡献归 0）的策略：
+\begin{minted}{cpp}
+if (a == 'N' || b == 'N') { return 0; }
+\end{minted}
+    这是一种针对核酸比对的稳健设计。它避免了因测序质量问题产生的 N 信号扭曲了整个剖面的置信度分布，起到了降噪的作用。
+
+    \item \textbf{双空位消除防御（Compact Alignment）}：由于 DNA 的突变速率和 Gap 发生机制与蛋白质不同，两个独立子剖面在提取出来时，极易因其他序列的离去而暴露出纵向全空位（-）列。如果不加处理，动态规划会无限制地拉长序列，导致内存爆炸。系统实现的 \textbf{compact\_alignment} 算子通过在每次剖面拆分、合并后执行全局扫描：
+\begin{minted}{cpp}
+if (row.bases[col] != '-') { keep[col] = true; break; }
+\end{minted}
+    彻底清除全空位列。这一步保证了 Stage 3 动态规划矩阵的空间复杂度维持在 $\mathcal{O}(L_{\text{effective}}^2)$，极大地提高了精细化迭代的效率。
+
+    \item \textbf{$k$-mer 的 DNA 长度特异性}：在原论文中，蛋白质比对通常取 $k=6$。对于 DNA 序列而言，由于其字母表大小仅为 4（蛋白质为 20），为了保证指纹的特异性、减少哈希冲突并捕获足够长的非对齐局部同源信号，DNA 比对通常建议将参数 $k$ 设在 $4 \sim 10$ 之间。在 \textbf{Options} 结构体中将默认的 \textbf{kmer} 设为 5，这是一个在计算位图高吞吐性与 DNA 词频特异性之间折中的优秀参数。
+\end{enumerate}
+
+\section{算法实现}
+由于官方 MUSCLE v3 算法库高度依赖复杂的生物信息学配置与海量先验统计数据，考虑复现的可行性，笔者对其进行了简化。
+完整代码详见Github仓库。
+\subsection{核心数据结构设计}
+为了兼顾算法的渐进式树形检索与精细化迭代，建立如下的数据结构：
+
+\begin{minted}{cpp}
+struct Sequence {
+    std::string name;
+    std::string bases;
+    std::size_t original_index = 0;
+};
+
+struct Scoring {
+    int match = 2;      int mismatch = -1;
+    int gap_open = -5;  int gap_extend = -1;
+};
+
+struct Alignment { std::vector<Sequence> rows; };
+
+// 剖面统计（Profile）：纵向统计每个物理列上各碱基出现的频数
+struct ProfileColumns {
+    std::vector<std::array<int, kAlphabetSize>> counts;
+    std::size_t sequence_count = 0;
+};
+
+// 引导树（Guide Tree）节点，支撑 UPGMA 聚类与割边迭代
+struct TreeNode {
+    int left = -1;  int right = -1;
+    double height = 0.0;
+    std::vector<int> leaves; // 该子树覆盖的原始叶子序列集合
+};
+
+struct GuideTree {
+    std::vector<TreeNode> nodes;
+    int root = -1;
+};
+\end{minted}
+
+\subsection{第一与第二阶段：特征估计与渐进式比对核心}
+在第一阶段中，算法通过计算滑动窗口为 $k$ 的二进制特征指纹（Fingerprint），利用杰卡德距离（Jaccard Distance）公式快速估计距离矩阵：
+$$D(i, j) = 1.0 - \frac{|F_i \cap F_j|}{|F_i \cup F_j|}$$
+随后，系统调用基于硬件级指令（\textbf{std::popcount}）优化的 UPGMA 算法构建引导树（见附录 A）。
+
+第二阶段的核心算子为\textbf{仿射空位模型（Affine Gap Model）下的 Profile-Profile 动态规划对齐}。算法基于 Needleman-Wunsch 的三矩阵变体扩展，其核心空间递推状态转移方程实现如下：
+
+\begin{minted}{cpp}
+// align_profiles 内部核心动态规划状态演进
+for (std::size_t i = 1; i <= m; ++i) {
+    for (std::size_t j = 1; j <= n; ++j) {
+        // 1. 更新 M 矩阵：由上一对角线方格的最优状态转移并叠加剖面交叉打分
+        std::array<long long, 3> prev_M = {M[i-1][j-1], X[i-1][j-1], Y[i-1][j-1]};
+        M[i][j] = best_state(prev_M).first + cell_score(i, j);
+
+        // 2. 更新 X 矩阵（横向空位）：决策是新开辟空位还是延续老空位
+        long long w_left = static_cast<long long>(left_sizes[i-1]) * rows_right;
+        std::array<long long, 3> up_candidates = {
+            M[i-1][j] + open_cost(w_left, scoring),
+            X[i-1][j] + extend_cost(w_left, scoring),
+            Y[i-1][j] + open_cost(w_left, scoring)
+        };
+        X[i][j] = best_state(up_candidates).first;
+
+        // 3. 更新 Y 矩阵（纵向空位）：决策同上
+        long long w_right = static_cast<long long>(right_sizes[j-1]) * rows_left;
+        std::array<long long, 3> left_candidates = {
+            M[i][j-1] + open_cost(w_right, scoring),
+            X[i][j-1] + open_cost(w_right, scoring),
+            Y[i][j-1] + extend_cost(w_right, scoring)
+        };
+        Y[i][j] = best_state(left_candidates).first;
+    }
+}
+\end{minted}
+该算法通过后序遍历（DFS）树形拓扑结构，调用 \textbf{progressive\_align} 自底向上将谱系树的各分支进行多路合并，最终完成全局大剖面的初步融合。
+
+\subsection{第三阶段：基于割边裁剪的迭代精细化（Iterative Refinement）}
+由于渐进式比对采用贪心策略，早期比对引入的空位往往会“一错再错”。本算法在第三阶段通过\textbf{系统化割边裁剪（Tree Split）}来纠正早期的 Gap 拓扑错误。
+
+其设计思想为：自小到大遍历引导树的内部非根节点，将其所代表的子树集合 $S$ 与补集 $~S$ 拆分为独立的两个局部子 Profile。
+重新调用核心引擎对齐后，计算整体的“成对得分之和”（SP Score），若产生正向收益则接受新对齐，否则回滚。
+
+\begin{minted}{cpp}
+Alignment refine_alignment(const Alignment& initial, const GuideTree& tree, 
+                         const Scoring& scoring, int iterations, bool use_gpu, int device) {
+    Alignment current = initial;
+    std::vector<int> node_order = filter_and_sort_internal_nodes(tree, current.rows.size());
+
+    // 实施外部多轮全局迭代精细化微调
+    for (int pass = 0; pass < iterations; ++pass) {
+        bool changed = false;
+        for (int node_id : node_order) {
+            const auto& subset = tree.nodes[node_id].leaves;
+            
+            // 依据割边分裂成左、右互补的两个局部 Profile 子集并去除全空位列
+            Alignment left = extract_subset_alignment(current, subset);
+            Alignment right = extract_complement_alignment(current, subset);
+            if (left.rows.empty() || right.rows.empty()) continue;
+            
+            // 局部子集重新进行双路线对齐
+            Alignment candidate = align_profiles(left, right, scoring, use_gpu, device);
+            
+            // 收敛控制：仅当候选对齐的 SP 分数严格大于当前分数时接受更新
+            if (sp_score(candidate, scoring) > sp_score(current, scoring)) {
+                current = std::move(candidate);
+                changed = true;
+            }
+        }
+        if (!changed) break; // 若本轮割边重组未带来任何收益，说明已收敛至局部最优
+    }
+    return current;
+}
+\end{minted}
+
+\section{测试与验证}
+\subsection{测试数据}
+本学期数据库工程作业正好实现了一个核苷酸序列数据库，使用了来自\textbf{NCBI-Gene}的数据，因而此处可以复用\cite{o2016reference}。
+为了方便比对结果的验证，同时考虑到比对结果的生物学意义，这里使用了8个来自不同植物（其中有两个是同一物种的不同亚种）的\textbf{rbcL}基因序列。
+\textbf{rbcL}基因编码植物叶绿体中\textbf{Rubisco（核酮糖-1，5-二磷酸羧化酶/加氧酶）}的大亚基，该酶在光合作用中发挥着重要的作用，
+因而同源物广泛存在于常见植物中，并且其序列具有较高的保守性（影响编码的蛋白质结构，进而影响其功能的突变被观测到的概率较低），适合一定演化距离范围内
+植物的系统发生分析。\cite{chase1993phylogenetics}
+
+\begin{table}[h]
+\centering
+
+\begin{tabular}{|c|c|c|c|}
+\hline
+序号 & 俗名 & 学名 & 序列ID \\
+\hline
+1 & 玉米 & \textit{Zea mays} & 845212 \\
+\hline
+2 & 粳稻 & \textit{Oryza sativa subsp. japonica} & 3131463 \\
+\hline
+3 & 籼稻 & \textit{Oryza sativa subsp. indica} & 4126887 \\
+\hline
+4 & 黑麦草 & \textit{Lolium perenne} & 5696636 \\
+\hline
+5 & 拟南芥 & \textit{Arabidopsis thaliana} & 844754 \\
+\hline
+6 & 向日葵 & \textit{Helianthus annuus} & 4055709 \\
+\hline
+7 & 烟草 & \textit{Nicotiana tabacum} & 800513 \\
+\hline
+8 & 咖啡 & \textit{Coffea arabica} & 4421771 \\
+\hline
+\end{tabular}
+\caption{测试数据物种信息对应关系}
+\label{tab:species_info}
+\end{table}
+
+\begin{table}[h]
+\centering
+
+\begin{tabular}{|c|c|c|}
+\hline
+序号 & 文件名 & 文件描述 \\
+\hline
+1&sample2.fasta&2条数据的输入源文件\\
+\hline
+2&truth2.aln-fasta&2条数据的EMBL官方实现输出\\
+\hline
+3&sample2\_cpu\_out.fasta&2条数据的本项目CPU版本输出\\
+\hline
+4&sample2\_cuda\_out.fasta&2条数据的本项目CUDA版本输出\\
+\hline
+5&sample8.fasta&8条数据的输入源文件\\
+\hline
+6&truth8.aln-fasta&8条数据的EMBL官方实现输出\\
+\hline
+7&sample8\_cpu\_out.fasta&8条数据的本项目CPU版本输出\\
+\hline
+8&sample8\_cuda\_out.fasta&8条数据的本项目CUDA版本输出\\
+\hline
+\end{tabular}
+\caption{测试数据文件描述}
+\label{tab:data_info}
+\end{table}
+
+\newpage
+
+\subsection{验证工具}
+使用来自\textbf{EMBL-EBI}数据库的在线多序列比对和系统发生分析服务\cite{PMID:38597606}，验证算法实现的正确性。
+\textbf{MUSCLE}算法版本指定为\textbf{3.8.425}，输出格式设置为\textbf{FASTA}；
+\textbf{Simple Phylogeny}聚类方法设置为\textbf{UPGMA}，输出格式为\textbf{Phylip}，关闭\textbf{距离修正(Distance Correction)}、
+\textbf{排除空缺(Exclude Gaps)}、\textbf{百分比一致性矩阵(Percent Identity Matrix)}三个选项。
+关于比对结果的正确性，先通过观察比对输出进行粗略验证，因为本项目的实现和大型数据库的未简化实现存在差异，完全依赖比对结果每一位一致与否较为片面，
+故进一步用比对结果建立系统发生树，观察各物种的亲缘关系以获得生物学意义上的可解释性，从而得到有效的验证。
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{supplement/MUSCLE.png}
+    \caption{EMBL-EBI数据库的MUSCLE页面}
+    \label{fig:muscle-embl-ebi}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{supplement/PHYLO.png}
+    \caption{EMBL-EBI数据库的Simple Phylogeny页面}
+    \label{fig:phylo-embl-ebi}
+\end{figure}
+
+\newpage
+\subsection{程序基础功能测试}
+在PowerShell中启动程序，用\textbf{-h}参数调出对各命令行参数的帮助介绍。
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.5\textwidth]{supplement/CLI.png}
+    \caption{命令行参数介绍}
+    \label{fig:cli}
+\end{figure}
+
+随后用两条示例序列进行初步验证，观察输出。
+
+\subsection{CPU版本与CUDA版本结果的一致性、正确性}
+经验证，本项目的CPU版本和CUDA版本对相同输入序列的比对结果输出完全一致，和官方的MUSCLEv3实现相比较，序列800513（烟草）的按位点对比一致性达到100\%，
+序列845212（玉米）的按位点对比一致性达到99.23\%。\underline{用Gemini-3.5-Flash辅助生成可视化脚本，可视化结果如下。}在误差允许的范围内，可以认定本项目的实现在当前数据规模下是正确的。
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{supplement/alignment.png}
+    \caption{比对结果验证可视化，上图：MUSCLE v3 EMBL实现，下图：本项目实现。\\图例：空位-白色，A-绿色，C-蓝色，G-黄色，T-红色，N-灰色}
+    \label{fig:align-val}
+\end{figure}
+
+\newpage
+\subsection{用比对结果建立系统发生树}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=\textwidth]{supplement/truth.png}
+    \caption{用EMBL-EBI MUSCLE比对结果建立的系统发生树}
+    \label{fig:truth-tree}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=\textwidth]{supplement/sample.png}
+    \caption{用本项目比对结果建立的系统发生树}
+    \label{fig:sample-tree}
+\end{figure}
+两棵树的结构一致并且对应分枝长度在误差允许范围内近似相等，这进一步佐证了之前对本项目实现正确性的判断。
+在由这八条序列比对结果绘制的系统发生树中，水稻、玉米等聚类为一支，拟南芥、向日葵等聚类为另一支，这是因为前一支中的物种
+均属单子叶植物(Monocots)，后一支中的物种均属真双子叶植物(Eudicots)。虽然玉米(Zea mays)、黑麦草(Lolium perenne)、水稻(Oryza sativa)均属禾本科(Poaceae)，但玉米
+属于PACMAD分支，该分支包含很多C4植物（C4和C3植物的主要区别在于光合作用中部分代谢路径的不同），
+后两者属于BOC分支，该分支包含很多C3植物，因而树中玉米在与另外两者不同的分支上。不出所料地，亲缘关系最近的两个水稻亚种（粳稻和籼稻）被归在了一支。
+双子叶植物那一簇中，十字花科(Brassicaceae)拟南芥(Arabidopsis thaliana)单独分出一支，这是因为，在APG IV系统中，它属于相较于另外三者
+更基部的分类群——超蔷薇类(Superrosids)（另外三者属于更特化的超菊类(Superasterids)）。
+在超菊类的簇中，高度特化的菊科(Asteraceae)向日葵(Helianthus annuus)分出一支，另两者：茄科(Solanaceae)的烟草(Nicotiana tabacum)和茜草科(Rubiaceae)的咖啡(Coffea arabica)则具有更近的亲缘关系。
+当然，由于数据量的限制（总共只有8条）和数据条数按类群尺度分布的不平衡（禾本科4条，另外4个科每个1条）的影响，一些细致的演化历史并没有得到还原。
+例如说在禾本科中，水稻所在的稻亚科(Oryzoideae)才是更基部的类群，而黑麦草所在的早熟禾亚科(Pooideae)相比之下特化程度更高，
+同理，高度特化的菊科向日葵实际上也不应该被放在相较于烟草更基部的位置。\cite{apg2016an}
+综上所述，根据现有的被子植物系统分类知识可以对以上系统发育树的构建结果做出很好的具有生物学意义的解释，充分证明了本项目中比对算法的可靠性。
+\bibliographystyle{IEEEtran}
+\bibliography{citations}
+
+\end{document}
